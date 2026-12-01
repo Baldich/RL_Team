@@ -3,6 +3,7 @@ package com.tecnocampus.LS2.protube_back.configuration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -43,7 +44,17 @@ public class SecurityConfig {
                 .cors(cors -> {})
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens))
                 .securityContext(context -> context.securityContextRepository(contexts))
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.POST, "/api/videos", "/api/videos/*/comments").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/videos/*/comments/*/replies").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/videos/*/comments/*/like").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/videos/*/comments/*/like").authenticated()
+                        .requestMatchers(HttpMethod.PUT, "/api/videos/*").authenticated()
+                        .requestMatchers("/api/analytics").authenticated()
+                        .requestMatchers("/api/profile").authenticated()
+                        .anyRequest().permitAll())
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(
+                        (request, response, exception) -> response.sendError(401)))
                 .requestCache(cache -> cache.disable())
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable())
@@ -56,7 +67,7 @@ public class SecurityConfig {
             @Value("${pro_tube.frontend.origin}") String frontendOrigin) {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(List.of(frontendOrigin));
-        cors.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Content-Type", "X-CSRF-TOKEN"));
         cors.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

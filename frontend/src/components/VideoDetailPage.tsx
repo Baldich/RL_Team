@@ -1,17 +1,50 @@
+import { useEffect, useState, type FormEvent } from 'react';
 import { getEnv } from '../utils/Env';
 import { useVideoDetails } from '../useVideoDetails';
+import CommentSection from './CommentSection';
+import { updateVideoMetadata } from '../video';
+import type { VideoMetadataFields } from '../video';
 
 interface Props {
   videoId: number;
   onBack: () => void;
+  user?: { email: string; id: number } | null;
+  onLoginRequest?: () => void;
 }
 
-function formatTimestamp(timestamp: number) {
-  return new Date(timestamp * 1000).toLocaleString();
-}
-
-export default function VideoDetailPage({ videoId, onBack }: Props) {
+export default function VideoDetailPage({ videoId, onBack, user = null, onLoginRequest = () => {} }: Props) {
   const { message, retry, status, value } = useVideoDetails(videoId);
+  const [savingMetadata, setSavingMetadata] = useState(false);
+  const [metadataError, setMetadataError] = useState('');
+  const [metadataMessage, setMetadataMessage] = useState('');
+  const [metadata, setMetadata] = useState<VideoMetadataFields>({ description: '', category: '', tags: [] });
+
+  useEffect(() => {
+    if (value) {
+      setMetadata({ description: value.description, category: value.category ?? '', tags: value.tags ?? [] });
+    }
+  }, [value]);
+
+  async function saveMetadata(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSavingMetadata(true);
+    setMetadataError('');
+    setMetadataMessage('');
+    try {
+      const updated = await updateVideoMetadata(videoId, metadata);
+      setMetadata({ description: updated.description, category: updated.category, tags: updated.tags });
+      setMetadataMessage('Video metadata saved.');
+      retry();
+    } catch (requestError: unknown) {
+      const status =
+        requestError && typeof requestError === 'object' && 'response' in requestError
+          ? (requestError as { response?: { status?: number } }).response?.status
+          : undefined;
+      setMetadataError(status === 403 ? 'Only the video owner can edit this video.' : 'Unable to save video metadata.');
+    } finally {
+      setSavingMetadata(false);
+    }
+  }
 
   if (status === 'loading' || status === 'idle') {
     return <p role="status">Loading...</p>;
@@ -55,24 +88,44 @@ export default function VideoDetailPage({ videoId, onBack }: Props) {
         <section aria-labelledby="video-description-title">
           <h2 id="video-description-title">Description</h2>
           <p>{value.description || 'No description available.'}</p>
-        </section>
-        <section aria-labelledby="video-comments-title">
-          <h2 id="video-comments-title">Comments</h2>
-          {value.comments.length > 0 ? (
-            <ul aria-label="Comments">
-              {value.comments.map((comment, index) => (
-                <li key={`${comment.timestamp}-${index}`}>
-                  <p>{comment.text}</p>
-                  <p>
-                    {comment.author} · {formatTimestamp(comment.timestamp)} · {comment.likeCount} likes
-                  </p>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>No comments yet.</p>
+          {value.ownerId != null && user?.id === value.ownerId && (
+            <form aria-label="Edit video metadata" onSubmit={saveMetadata}>
+              <h2>Edit metadata</h2>
+              {metadataMessage && <p role="status">{metadataMessage}</p>}
+              {metadataError && <p role="alert">{metadataError}</p>}
+              <fieldset disabled={savingMetadata}>
+                <label htmlFor="video-description">Description</label>
+                <textarea
+                  id="video-description"
+                  value={metadata.description}
+                  onChange={(event) => setMetadata({ ...metadata, description: event.target.value })}
+                />
+                <label htmlFor="video-category">Category</label>
+                <input
+                  id="video-category"
+                  value={metadata.category}
+                  onChange={(event) => setMetadata({ ...metadata, category: event.target.value })}
+                />
+                <label htmlFor="video-tags">Tags</label>
+                <input
+                  id="video-tags"
+                  value={metadata.tags.join(', ')}
+                  onChange={(event) =>
+                    setMetadata({ ...metadata, tags: event.target.value.split(',').map((tag) => tag.trim()) })
+                  }
+                />
+                <button type="submit">{savingMetadata ? 'Saving...' : 'Save metadata'}</button>
+              </fieldset>
+            </form>
           )}
         </section>
+        <CommentSection
+          key={`${videoId}:${user?.id ?? 'visitor'}`}
+          videoId={videoId}
+          comments={value.comments}
+          authenticated={user != null}
+          onLoginRequest={onLoginRequest}
+        />
       </div>
     </article>
   );

@@ -1,5 +1,152 @@
 # Development guide
 
+## US-10: replies and comment likes
+
+The video detail page supports nested replies and like/unlike for both local
+comments and comments supplied by videoGrabber. Visitors can read discussions;
+interaction prompts them to log in. Successful discussion updates keep the
+existing video player mounted. Forms prevent duplicate submissions and retain
+drafts after a failed request.
+
+### API and persistence
+
+- `POST /api/videos/{videoId}/comments/{commentId}/replies` accepts
+  `{ "text": "A reply" }` and returns the created comment with HTTP 201.
+- `PUT /api/videos/{videoId}/comments/{commentId}/like` adds the current user's
+  like. `DELETE` on the same URL removes it. Both return
+  `{ "likeCount": 5, "likedByCurrentUser": true }` with the resulting state.
+  Repeated PUT/DELETE requests are idempotent. A PostgreSQL unique constraint
+  and `ON CONFLICT DO NOTHING` prevent concurrent duplicate likes.
+- All writes require the session cookie and the current `X-CSRF-TOKEN`.
+  The server resolves the user from the session and checks the comment belongs
+  to the requested video. Missing targets return 404; blank text, text longer
+  than 5000 characters, and replies beyond eight reply levels return 400.
+- Detail responses now include each comment's `id`, `likedByCurrentUser` and
+  recursively nested `replies`, alongside the existing author/text/time/count.
+  Detail GETs send credentials and use `Cache-Control: no-store` because the
+  like state belongs to the current session. Counts remain public.
+- Comment IDs are opaque, video-scoped references: `local-<database-id>` or
+  `imported-<original-zero-based-JSON-array-index>`. Imported comment identity
+  follows its position in the original immutable sidecar, even though the UI
+  sorts discussions by timestamp. Keep the source JSON unchanged; replacing or
+  reordering an existing dataset requires an explicit data migration, as with
+  the existing video source IDs. US-10 never rewrites source files.
+- JPA schema update adds nullable `video_comments.parent_comment_key` and a new
+  `comment_likes` table. Existing comments remain root comments. Replies and
+  user likes are persisted in PostgreSQL; existing historical like counts
+  remain a baseline, and unliking cannot remove another user's or source likes.
+  Since imported comments live outside PostgreSQL, their target references are
+  validated in the service; database foreign keys protect the video and user.
+
+### Manual checks
+
+1. Start the application with the existing PostgreSQL database and store, open
+   an imported video, and confirm that the original discussion is still shown.
+2. As a visitor, click Like or Reply and confirm the login flow opens.
+3. Sign in, reply to an imported comment, and reply to that reply. Check nested
+   placement, then reload and confirm persistence. Repeat on a local comment.
+4. Like and unlike both a root comment and a reply. Reload and confirm the
+   count/state. Use a second account to verify independent likes.
+5. While the video plays, post a reply and change a like; playback must continue.
+   Simulate an offline request and confirm an error appears without losing the
+   draft or changing the count. Log out and confirm private drafts disappear.
+
+Automated checks cover PostgreSQL persistence, concurrent duplicate likes,
+legacy and imported comments, target scoping, session/CSRF/CORS, UI nesting,
+pending/error states, session changes, and keeping the player mounted. Frontend
+tests mock API calls. Run `mvn clean verify`, frontend Jest with coverage,
+`npm run lint`, `npm run build`, and
+`node node_modules/typescript/bin/tsc --project tsconfig.app.json --noEmit`.
+Prompt traceability: `prompts/us-10-comment-replies-likes.prompt.md`.
+
+## US-06: authenticated video uploads
+
+The backend host must provide **FFmpeg and FFprobe** on PATH, including the
+H.264 decoder, libx264 (test fixture generation), and libwebp encoder. These are
+now backend runtime dependencies, in addition to their use by videoGrabber.
+Optionally set `ENV_PROTUBE_FFMPEG` and `ENV_PROTUBE_FFPROBE` to executable paths.
+Processes use argument lists without a shell, a 120-second timeout per process,
+and at most two concurrent processing pipelines per backend instance. CI installs
+FFmpeg before backend tests. Backend runtime tests require both commands.
+
+### Contract and storage
+
+- `POST /api/videos` accepts multipart parts `file` (binary) and `metadata`
+  (`application/json`, containing `title` and `description`). The browser sends
+  the session cookie and the header returned by `GET /api/auth/csrf`.
+- Required metadata is trimmed: title 1–255 characters, description 1–5000.
+  Ownership always comes from the session. The existing US-07 editor is reused.
+- Supported content: MP4 with H.264, 8-bit 4:2:0 video, and AAC audio or no audio.
+  Actual media is probed and decoded; extension/MIME alone is insufficient.
+- Maximum file size is **100 MiB (104857600 bytes)**, displayed as 100 MB in the
+  interface. The multipart request limit is 101 MiB to allow metadata/overhead.
+- Success returns `201`, a `/api/videos/{id}` Location, and the existing detail
+  DTO shape. Errors include 400 (fields/parts), 401 (session), 403 (CSRF), 413
+  (size), 415 (unsupported media), 422 (corrupt/timed-out processing), 503 (busy),
+  and a sanitized 500 (storage/tool/database failure).
+- Servlet multipart files and processing files use the OS temporary directory,
+  outside the public store. Do not configure the OS or servlet temporary directory
+  inside `ENV_PROTUBE_STORE_DIR`. Ensure it has sufficient free space and private
+  permissions for the backend account.
+- Completed media uses UUID `.mp4` and `.webp` names in the existing configured
+  store. Only a completed file pair is recorded in PostgreSQL. Failed copying,
+  processing, persistence, or transaction commit triggers cleanup. Cleanup errors
+  are logged without exposing paths. Abrupt process termination or disk/permission
+  failures can leave unreferenced assets: operators should reconcile unreferenced
+  UUID pairs and abandoned OS `protube-upload-*` directories while the backend is
+  stopped. No automatic deletion of existing content is performed.
+- Keep the PostgreSQL volume **and the media store** across restarts. A future
+  backend container must mount a persistent writable store and include FFmpeg.
+  The existing Compose file still provides PostgreSQL only.
+- Uploaded rows have `sourceId = null`; details use database metadata/comments
+  without a JSON sidecar. Imported numeric videoGrabber triples remain supported.
+- Catalog order stays ascending by database ID. New uploads can appear on later
+  pages; successful upload navigates directly to its detail page.
+- A lost success response can leave a complete published video. The UI advises
+  checking the catalog before retrying; uploads are not automatically retried.
+
+### Local manual verification
+
+1. Install Java 21, Maven, Node 22, FFmpeg/FFprobe, and start PostgreSQL as described
+   below. Set `ENV_PROTUBE_STORE_DIR` to a persistent writable absolute directory
+   ending with `/` or `\`, and set the existing database environment variables.
+2. Run `mvn spring-boot:run` in `backend/` and `npm run dev` in `frontend/`.
+3. Open `http://localhost:5173/upload` while signed out: wait for session loading
+   and verify redirection to `/login`. Register or log in, then click **Upload Video**.
+4. Select an MP4/H.264 file, enter a title and description, and upload. Verify the
+   pending state prevents resubmission, then the new detail page opens and plays.
+5. Return to the catalog and paginate to the new entry. Verify its title and
+   thumbnail. Open it in a signed-out browser and verify playback and seeking.
+6. As the owner, edit metadata using the existing editor and post a comment.
+   Reload and verify both persist. As another user, verify no owner edit controls.
+7. Restart the backend using the same database and store. Verify the upload remains
+   listed, plays, and retains its edited description and comment. Also play an
+   imported videoGrabber video to check compatibility.
+8. Try blank metadata, a WebM, corrupt bytes renamed `.mp4`, and a file larger
+   than 100 MiB. Verify clear errors and no new catalog entries or partial files.
+   Disconnect the network or make a dedicated test store unwritable to exercise
+   failures; restore permissions/connectivity afterward. Do not use live data for
+   destructive failure simulations.
+9. Reload `/upload` in the production build to verify backend SPA forwarding.
+
+### Automated verification
+
+Run `mvn clean verify` (Java 21, Docker for PostgreSQL Testcontainers, FFmpeg and
+FFprobe), and frontend `npm run test -- --watchAll=false --ci --runInBand`,
+`npm run build`, and `npm run lint`.
+
+`VideoUploadIntegrationTest` covers real FFmpeg upload → PostgreSQL → public
+catalog/details → media range requests → existing owner editing and comments.
+Unit/security tests cover failures, rollback cleanup and metadata/authentication.
+Frontend tests mock APIs and cover form, session initialization, redirect and
+success navigation. There is no existing browser E2E runner in this repository;
+this change adds server integration coverage without introducing a new browser
+framework. Actual browser playback remains a manual check; a full browser E2E
+suite is still required to complete the broader NFR-02 scope.
+
+Traceability: `prompts/us-06-upload-video.prompt.md`. Include the prompt and changes
+in the eventual team-reviewed contribution; no commit or PR is made by this task.
+
 How to set up, run, test and build ProTube locally. For the assignment rules see [README.md](./README.md), and for
 the MVP spec see [REQUIREMENT.md](./REQUIREMENT.md).
 
@@ -69,6 +216,27 @@ In development the backend and frontend run as two separate processes:
 Browser ──► Vite dev server (http://localhost:5173) ──fetch──► Spring Boot (http://localhost:8080/api, /media)
 ```
 
+### Docker Compose production mode
+
+With Docker Desktop installed, the complete application can be started without
+setting environment variables:
+
+```bash
+docker compose up
+```
+
+The bundled frontend and backend are available at
+`http://localhost:8080`. Compose defaults the PostgreSQL credentials to
+`protube` and uses `./store` for media; set `ENV_PROTUBE_STORE_DIR` only when
+using another store. PostgreSQL data and the media store survive container
+restarts. The backend and videoGrabber images include FFmpeg/FFprobe. To
+generate sample videos, run
+`docker compose run --rm videograbber` (the service is in the `tools` profile).
+The production profile imports valid numeric videoGrabber triples from the
+mounted store at startup. Existing files must include matching `<id>.json`,
+`<id>.webp` and `<id>.mp4` files; after generating or copying them, restart the
+backend with `docker compose restart backend`.
+
 ### Backend
 
 ```bash
@@ -128,7 +296,7 @@ The current gates require frontend coverage of at least 75% for branches, functi
 
 ### CI
 
-`.github/workflows/main.yml` runs on every PR and push to `main`:
+`.github/workflows/main.yml` runs on PRs targeting `main` or `develop`, and pushes to `main`:
 
 1. Frontend: `npm ci` → `npm run build` → `npm run test` → `npm run lint`
 2. Backend: `./mvnw clean verify -Pcoverage`
@@ -206,8 +374,37 @@ Both development and production use the existing PostgreSQL configuration. Set E
 5. From frontend/, run npm run dev (npm.cmd on Windows when PowerShell blocks npm.ps1) and visit http://localhost:5173/. Confirm titles and thumbnails without signing in. With more than 12 valid imported videos, use Next and Previous and verify different entries and page boundaries.
 6. Register or log in, verify the catalog after returning home, then log out and verify browsing still works. Restart the backend and confirm imported entries remain without duplicates. Stop the backend to check the error/Retry state; an empty database with import disabled shows the empty state.
 
-GET /api/videos?page=0&size=12 returns content summaries (id, title, thumbnailPath) and page, size, totalElements, totalPages. Pages are zero-based, ordered by database ID; size is bounded to 1–100. Relative thumbnail paths resolve under /media/ through the existing Env.ts media domain.
+GET /api/videos?page=0&size=12 returns content summaries (id, title, thumbnailPath) and page, size, totalElements, totalPages. Pages are zero-based, ordered by database ID descending so newly uploaded videos appear first; size is bounded to 1–100. Relative thumbnail paths resolve under /media/ through the existing Env.ts media domain.
 
 Validation: backend mvn clean verify (Java 21; Docker required for PostgreSQL Testcontainers); frontend npm.cmd run test -- --watchAll=false --ci, npm.cmd run lint, npm.cmd run build. Reports: backend/target/site/jacoco/index.html and frontend/coverage/index.html.
 
 Source IDs identify an existing grabber dataset. Regenerating a different dataset with reused numeric IDs requires an explicit data-management decision; the importer deliberately does not overwrite records. Removing media files after import leaves their metadata in the catalog. Playback, uploads and search remain separate stories.
+
+## US-03 profiles and manual checks
+
+Profile fields are persisted on the existing PostgreSQL app_users table: displayName (up to 80 characters),
+avatarUrl (up to 2048) and description (up to 1000). The existing ddl-auto=update configuration adds nullable
+columns so accounts from Sprint 1 continue to work; unset fields display a default avatar and empty biography.
+Avatar images use an HTTP/HTTPS URL. An empty URL restores the default avatar.
+
+- GET /api/users/{id}/profile returns only id, displayName, avatarUrl and description to any visitor.
+- GET /api/profile returns the authenticated user's profile.
+- PUT /api/profile requires the session cookie and X-CSRF-TOKEN. It edits only the session owner's account,
+  ignores submitted account IDs, validates field lengths and avatar URLs, and returns the saved public DTO.
+- Browser routes: /profile for the current user; /users/{id} for a shareable public profile.
+
+Manual validation:
+
+1. Start the database/backend/frontend as above. Register or log in and open **My profile**.
+2. Save a display name, an HTTP/HTTPS image URL and a description. Confirm the displayed profile updates,
+   then reload and restart the backend to confirm persistence. Clear fields to restore the defaults.
+3. Copy the **Public profile** link and open it in a private browser window or as a different registered user.
+   Confirm public fields are visible, with no email, password information or edit controls.
+4. Log out while viewing your own profile. Confirm the edit form disappears and sign-in is requested.
+5. Open /users/999999999 to check not found. Stop the backend and use Retry to check recovery.
+6. API checks: anonymous GET/PUT /api/profile is rejected, authenticated PUT without CSRF returns 403,
+   invalid/oversized fields return 400 without changing the previous profile, and public GET stays available.
+
+Automated validation: backend `mvn clean verify` (Java 21 and Docker); frontend
+`npm.cmd run test -- --watchAll=false --ci --runInBand`, `npm.cmd run lint`, `npm.cmd run build`.
+Prompt traceability: prompts/us-03-user-profile.prompt.md. Include it with the implementation in the feature PR.
