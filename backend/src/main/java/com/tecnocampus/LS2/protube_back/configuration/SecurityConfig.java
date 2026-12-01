@@ -52,6 +52,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/videos/*").authenticated()
                         .requestMatchers("/api/analytics").authenticated()
                         .requestMatchers("/api/profile").authenticated()
+                        .requestMatchers("/api/playlists", "/api/playlists/**",
+                                "/api/subscriptions", "/api/subscriptions/**").authenticated()
                         .anyRequest().permitAll())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint(
                         (request, response, exception) -> response.sendError(401)))

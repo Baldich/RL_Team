@@ -64,6 +64,7 @@ class VideoUploadIntegrationTest extends PostgresTestSupport {
         long id = detail.path("id").asLong();
         assertEquals(owner, videos.findById(id).orElseThrow().getOwnerId());
         assertNull(videos.findById(id).orElseThrow().getSourceId());
+        assertTrue(videos.findByDurationMillisIsNull().stream().noneMatch(video -> video.getId() == id));
         mvc.perform(get("/api/videos")).andExpect(jsonPath("content[0].title").value("Uploaded"));
         mvc.perform(get("/api/videos/" + id)).andExpect(status().isOk()).andExpect(jsonPath("description").value("Description"));
         mvc.perform(get("/media/" + detail.path("thumbnailPath").asText())).andExpect(status().isOk());

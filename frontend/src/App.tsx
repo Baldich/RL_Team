@@ -1,21 +1,24 @@
 import './App.css';
-import { useAllVideos } from './useAllVideos';
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
 import { getSession, logout } from './auth';
 import type { RegisteredUser } from './auth';
 import RegistrationForm from './components/RegistrationForm';
 import LoginForm from './components/LoginForm';
-import VideoGrid from './components/VideoGrid';
+import Catalog from './components/Catalog';
 import VideoDetailPage from './components/VideoDetailPage';
 import ProfilePage from './components/ProfilePage';
 import UploadVideoPage from './components/UploadVideoPage';
 import AnalyticsPage from './components/AnalyticsPage';
+import PlaylistsPage from './components/PlaylistsPage';
+import SubscriptionsPage from './components/SubscriptionsPage';
+import { useTheme } from './theme';
 
 function App() {
   const [user, setUser] = useState<RegisteredUser | null>(null);
   const [path, setPath] = useState(window.location.pathname);
   const [sessionLoading, setSessionLoading] = useState(true);
+  const { theme, toggleTheme } = useTheme();
+  const privateRoute = ['/upload', '/analytics', '/playlists', '/subscriptions'].includes(path);
 
   useEffect(() => {
     let active = true;
@@ -43,11 +46,11 @@ function App() {
   }
 
   useEffect(() => {
-    if ((path === '/upload' || path === '/analytics') && !sessionLoading && !user) {
+    if (privateRoute && !sessionLoading && !user) {
       window.history.replaceState({}, '', '/login');
       setPath('/login');
     }
-  }, [path, sessionLoading, user]);
+  }, [privateRoute, sessionLoading, user]);
 
   const detailMatch = path.match(/^\/videos\/([^/]+)$/);
   const detailId = detailMatch ? Number(detailMatch[1]) : null;
@@ -76,9 +79,30 @@ function App() {
           <span>ProTube</span>
         </a>
         <nav className="user-navigation" aria-label="User navigation">
+          <button type="button" onClick={toggleTheme}>
+            {theme === 'dark' ? 'Light theme' : 'Dark theme'}
+          </button>
           {user ? (
             <>
               <p role="status">Signed in as {user.email}</p>
+              <a
+                href="/playlists"
+                onClick={(event) => {
+                  event.preventDefault();
+                  navigate('/playlists');
+                }}
+              >
+                My playlists
+              </a>
+              <a
+                href="/subscriptions"
+                onClick={(event) => {
+                  event.preventDefault();
+                  navigate('/subscriptions');
+                }}
+              >
+                Subscriptions
+              </a>
               <a
                 href="/upload"
                 onClick={(event) => {
@@ -137,25 +161,23 @@ function App() {
       <main className="App-content">
         {sessionLoading ? (
           <p role="status">Checking session...</p>
+        ) : privateRoute && !user ? (
+          <p role="status">Redirecting to login...</p>
+        ) : path === '/playlists' ? (
+          <PlaylistsPage key={user?.id} onOpenVideo={(id) => navigate(`/videos/${id}`)} />
+        ) : path === '/subscriptions' ? (
+          <SubscriptionsPage key={user?.id} onOpenChannel={(id) => navigate(`/users/${id}`)} />
         ) : path === '/analytics' ? (
-          user ? (
-            <AnalyticsPage onOpenVideo={(id) => navigate(`/videos/${id}`)} onBack={() => navigate('/')} />
-          ) : (
-            <p role="status">Redirecting to login...</p>
-          )
+          <AnalyticsPage onOpenVideo={(id) => navigate(`/videos/${id}`)} onBack={() => navigate('/')} />
         ) : path === '/upload' ? (
-          user ? (
-            <UploadVideoPage
-              onUploaded={(id) => navigate(`/videos/${id}`)}
-              onLogin={() => {
-                setUser(null);
-                navigate('/login');
-              }}
-              onBack={() => navigate('/')}
-            />
-          ) : (
-            <p role="status">Redirecting to login…</p>
-          )
+          <UploadVideoPage
+            onUploaded={(id) => navigate(`/videos/${id}`)}
+            onLogin={() => {
+              setUser(null);
+              navigate('/login');
+            }}
+            onBack={() => navigate('/')}
+          />
         ) : path === '/register' ? (
           <RegistrationForm
             onRegistered={(registered) => {
@@ -178,6 +200,7 @@ function App() {
             user={user}
             onLogin={() => navigate('/login')}
             onBack={() => navigate('/')}
+            onOpenVideo={(id) => navigate(`/videos/${id}`)}
           />
         ) : profileRoute ? (
           <section role="alert">
@@ -190,6 +213,7 @@ function App() {
             onBack={() => navigate('/')}
             user={user}
             onLoginRequest={() => navigate('/login')}
+            onOpenChannel={(id) => navigate(`/users/${id}`)}
           />
         ) : isDetailRoute ? (
           <section role="alert" aria-labelledby="video-not-found-title">
@@ -200,77 +224,10 @@ function App() {
             </button>
           </section>
         ) : (
-          <ContentApp onOpenVideo={(videoId) => navigate(`/videos/${videoId}`)} />
+          <Catalog onOpenVideo={(videoId) => navigate(`/videos/${videoId}`)} />
         )}
       </main>
     </div>
-  );
-}
-
-function ContentApp({ onOpenVideo }: { onOpenVideo: (videoId: number) => void }) {
-  const [page, setPage] = useState(0);
-  const [query, setQuery] = useState('');
-  const [submittedQuery, setSubmittedQuery] = useState('');
-  const { loading, message, value, retry } = useAllVideos(page, submittedQuery);
-  const pending = loading === 'loading' || loading === 'idle';
-
-  function search(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setPage(0);
-    setSubmittedQuery(query.trim());
-  }
-
-  return (
-    <section className="catalog" aria-labelledby="catalog-title">
-      <div className="catalog-heading">
-        <p className="eyebrow">Explore ProTube</p>
-        <h1 id="catalog-title">Available videos</h1>
-        <p>Find your next favorite video.</p>
-      </div>
-      <form className="video-search" aria-label="Search videos" onSubmit={search}>
-        <label htmlFor="video-search-query">Search videos</label>
-        <input
-          id="video-search-query"
-          type="search"
-          placeholder="Search videos..."
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <button type="submit" disabled={pending}>
-          Search
-        </button>
-      </form>
-      {pending ? (
-        <p role="status">Loading...</p>
-      ) : loading === 'error' ? (
-        <div role="alert">
-          <h2>Error</h2>
-          <p>{message}</p>
-          <button type="button" onClick={retry}>
-            Retry
-          </button>
-        </div>
-      ) : value && value.content.length > 0 ? (
-        <VideoGrid videos={value.content} onOpenVideo={onOpenVideo} />
-      ) : (
-        <p>{submittedQuery ? `No videos found for "${submittedQuery}".` : 'No videos available.'}</p>
-      )}
-      <nav aria-label="Video pagination">
-        <button type="button" disabled={pending || page === 0} onClick={() => setPage((current) => current - 1)}>
-          Previous
-        </button>
-        <span>
-          Page {page + 1} of {Math.max(1, value?.totalPages ?? 0)}
-        </span>
-        <button
-          type="button"
-          disabled={pending || loading === 'error' || !value || page + 1 >= value.totalPages}
-          onClick={() => setPage((current) => current + 1)}
-        >
-          Next
-        </button>
-      </nav>
-    </section>
   );
 }
 

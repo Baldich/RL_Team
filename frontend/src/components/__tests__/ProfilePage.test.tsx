@@ -2,8 +2,10 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import ProfilePage from '../ProfilePage';
 import { getProfile, updateProfile } from '../../profile';
 import type { Profile } from '../../profile';
+import { getSubscription } from '../../libraryApi';
 
 jest.mock('../../profile');
+jest.mock('../../libraryApi');
 const load = jest.mocked(getProfile);
 const save = jest.mocked(updateProfile);
 const user = { id: 7, email: 'private@example.com' };
@@ -24,6 +26,7 @@ describe('ProfilePage', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     load.mockResolvedValue(profile);
+    jest.mocked(getSubscription).mockResolvedValue(false);
   });
 
   it('loads the owner profile and pre-fills the editable public fields', async () => {
@@ -84,6 +87,9 @@ describe('ProfilePage', () => {
       expect(screen.queryByRole('form')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Save profile' })).not.toBeInTheDocument();
       expect(load).toHaveBeenCalledWith(7);
+      expect(
+        await screen.findByRole('button', { name: viewer ? 'Subscribe' : 'Log in to subscribe' })
+      ).toBeInTheDocument();
     }
   );
 

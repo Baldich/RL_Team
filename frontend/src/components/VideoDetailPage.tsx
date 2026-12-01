@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { getEnv } from '../utils/Env';
 import { useVideoDetails } from '../useVideoDetails';
 import CommentSection from './CommentSection';
+import SaveToPlaylist from './SaveToPlaylist';
 import { updateVideoMetadata } from '../video';
 import type { VideoMetadataFields } from '../video';
 
@@ -10,9 +11,16 @@ interface Props {
   onBack: () => void;
   user?: { email: string; id: number } | null;
   onLoginRequest?: () => void;
+  onOpenChannel?: (id: number) => void;
 }
 
-export default function VideoDetailPage({ videoId, onBack, user = null, onLoginRequest = () => {} }: Props) {
+export default function VideoDetailPage({
+  videoId,
+  onBack,
+  user = null,
+  onLoginRequest = () => {},
+  onOpenChannel,
+}: Props) {
   const { message, retry, status, value } = useVideoDetails(videoId);
   const [savingMetadata, setSavingMetadata] = useState(false);
   const [metadataError, setMetadataError] = useState('');
@@ -85,9 +93,31 @@ export default function VideoDetailPage({ videoId, onBack, user = null, onLoginR
       <h1>{value.title}</h1>
       <div className="video-detail__layout">
         <video aria-label="Video player" controls autoPlay src={`${getEnv().MEDIA_BASE_URL}/${value.videoPath}`} />
+        <div className="video-library-actions">
+          {value.ownerId != null && (
+            <a
+              href={`/users/${value.ownerId}`}
+              onClick={(event) => {
+                if (!onOpenChannel || value.ownerId == null) return;
+                event.preventDefault();
+                onOpenChannel(value.ownerId);
+              }}
+            >
+              View channel
+            </a>
+          )}
+          <SaveToPlaylist
+            key={`${videoId}:${user?.id ?? 'visitor'}`}
+            videoId={videoId}
+            authenticated={user != null}
+            onLogin={onLoginRequest}
+          />
+        </div>
         <section aria-labelledby="video-description-title">
           <h2 id="video-description-title">Description</h2>
           <p>{value.description || 'No description available.'}</p>
+          {value.category && <p>Category: {value.category}</p>}
+          {Boolean(value.tags?.length) && <p>Tags: {value.tags?.join(', ')}</p>}
           {value.ownerId != null && user?.id === value.ownerId && (
             <form aria-label="Edit video metadata" onSubmit={saveMetadata}>
               <h2>Edit metadata</h2>

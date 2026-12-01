@@ -39,7 +39,10 @@ describe('Profile navigation', () => {
     jest.mocked(getSession).mockResolvedValue(null);
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Viewer' })).toBeInTheDocument();
-    expect(screen.queryByRole('form')).not.toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'Edit profile' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Channel videos' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log in to subscribe' })).toBeInTheDocument();
+    expect(useAllVideos).toHaveBeenLastCalledWith(0, '', 'RELEVANCE', 7);
     expect(screen.queryByRole('link', { name: 'My profile' })).not.toBeInTheDocument();
   });
 
