@@ -28,13 +28,13 @@ describe('useAllVideos', () => {
     );
   });
 
-  it('sends a trimmed search query', async () => {
+  it('sends a trimmed search query with the selected order and channel', async () => {
     get.mockResolvedValue({ data: page });
-    const { result } = renderHook(() => useAllVideos(0, ' physics '));
+    const { result } = renderHook(() => useAllVideos(0, ' physics ', 'SHORTEST', 7));
     await waitFor(() => expect(result.current.loading).toBe('success'));
     expect(get).toHaveBeenCalledWith(
       'other/videos',
-      expect.objectContaining({ params: { page: 0, size: 12, q: 'physics' } })
+      expect.objectContaining({ params: { page: 0, size: 12, q: 'physics', sort: 'SHORTEST', channelId: 7 } })
     );
   });
 

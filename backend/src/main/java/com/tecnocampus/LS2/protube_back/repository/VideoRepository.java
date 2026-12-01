@@ -17,12 +17,21 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
     String RANKED_DOCUMENT = "setweight(to_tsvector('simple', coalesce(v.title, '')), 'A')"
             + " || setweight(to_tsvector('simple', coalesce(v.description, '')), 'D')";
     String FILTERS = " from videos v where (:query = '' or " + SEARCH_DOCUMENT + " @@ " + SEARCH_QUERY + ")"
-            + " and (:category = '' or lower(v.category) = lower(:category))"
-            + " and (:tag = '' or exists (select 1 from video_tags t"
-            + " where t.video_id = v.id and lower(t.tag) = lower(:tag)))"
             + " and (:channelId = 0 or v.owner_id = :channelId)";
     boolean existsBySourceId(Long sourceId);
     List<Video> findByOwner_IdOrderByIdDesc(Long ownerId);
+
+    interface VideoFile {
+        Long getId();
+        String getVideoPath();
+    }
+
+    List<VideoFile> findByDurationMillisIsNull();
+
+    @Modifying
+    @Transactional
+    @Query("update Video v set v.durationMillis = :duration where v.id = :id and v.durationMillis is null")
+    void recordMissingDuration(long id, long duration);
 
     @Modifying
     @Transactional
@@ -30,13 +39,15 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
     int incrementViewCount(@Param("videoId") long videoId);
 
     default Page<Video> search(String query, Pageable pageable) {
-        return searchFiltered(query, "", "", "RELEVANCE", 0, pageable);
+        return searchFiltered(query, "RELEVANCE", 0, pageable);
     }
 
     @Query(value = "select v.*" + FILTERS
             + " order by case when :sort = 'MOST_VIEWED' then v.view_count end desc,"
+            + " case when :sort = 'LONGEST' then v.duration_millis end desc nulls last,"
+            + " case when :sort = 'SHORTEST' then v.duration_millis end asc nulls last,"
             + " case when :sort = 'RELEVANCE' and :query <> '' then ts_rank("
             + RANKED_DOCUMENT + ", " + SEARCH_QUERY + ") end desc, v.id desc",
             countQuery = "select count(*)" + FILTERS, nativeQuery = true)
-    Page<Video> searchFiltered(String query, String category, String tag, String sort, long channelId, Pageable pageable);
+    Page<Video> searchFiltered(String query, String sort, long channelId, Pageable pageable);
 }

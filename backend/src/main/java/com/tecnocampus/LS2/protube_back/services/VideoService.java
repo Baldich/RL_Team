@@ -55,9 +55,8 @@ public class VideoService {
     }
 
     @Transactional(readOnly = true)
-    public VideoPageResponse getFilteredVideos(String query, String category, String tag, VideoSort sort,
-                                               Long channelId, int page, int size) {
-        return toResponse(videos.searchFiltered(query.strip(), category.strip(), tag.strip(), sort.name(),
+    public VideoPageResponse getFilteredVideos(String query, VideoSort sort, Long channelId, int page, int size) {
+        return toResponse(videos.searchFiltered(query.strip(), sort.name(),
                 channelId == null ? 0 : channelId, PageRequest.of(page, size)));
     }
 

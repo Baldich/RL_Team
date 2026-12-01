@@ -53,9 +53,9 @@ class LibraryIntegrationTest extends PostgresTestSupport {
         creator.updateProfile("Creator", "", "");
         creator = users.save(creator);
         first = videos.save(new Video("Science short", "first.webp", "first.mp4", null, creator,
-                "A science demo", "Education", List.of("Physics", "physics")));
+                "A science demo", "Education", List.of("Physics", "physics"), 10_000L));
         second = videos.save(new Video("Science talk", "second.webp", "second.mp4", null, viewer,
-                "Another science demo", "Education", List.of("Physics")));
+                "Another science demo", "Education", List.of("Physics"), 45_000L));
         videos.save(new Video("Science song", "song.webp", "song.mp4", null, creator,
                 "A science song", "Music", List.of("Concert")));
         videos.incrementViewCount(first.getId());
@@ -115,20 +115,30 @@ class LibraryIntegrationTest extends PostgresTestSupport {
     }
 
     @Test
-    void combinesSearchFiltersAndPaginatesDistinctResults() throws Exception {
-        mvc.perform(get("/api/videos").param("q", "science").param("category", " EDUCATION ")
-                        .param("tag", "physics").param("sort", "MOST_VIEWED").param("size", "1"))
+    void sortsSearchResultsBeforePaginationAndKeepsUnknownDurationsLast() throws Exception {
+        mvc.perform(get("/api/videos").param("q", "science demo").param("sort", "MOST_VIEWED").param("size", "1"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.totalPages").value(2)).andExpect(jsonPath("$.content[0].title").value("Science short"));
-        mvc.perform(get("/api/videos").param("category", "Education").param("tag", "Physics")
+        mvc.perform(get("/api/videos").param("q", "science demo")
                         .param("sort", "MOST_VIEWED").param("size", "1").param("page", "1"))
                 .andExpect(jsonPath("$.content[0].title").value("Science talk"));
-        mvc.perform(get("/api/videos").param("category", "Education").param("sort", "NEWEST"))
+        mvc.perform(get("/api/videos").param("q", "science demo").param("sort", "NEWEST"))
                 .andExpect(jsonPath("$.content[0].title").value("Science talk"));
         mvc.perform(get("/api/videos").param("channelId", creator.getId().toString()))
                 .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/api/videos").param("q", "science").param("sort", "LONGEST").param("size", "1"))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content[0].title").value("Science talk"));
+        mvc.perform(get("/api/videos").param("q", "science").param("sort", "LONGEST").param("size", "1").param("page", "1"))
+                .andExpect(jsonPath("$.content[0].title").value("Science short"));
+        mvc.perform(get("/api/videos").param("q", "science").param("sort", "LONGEST").param("size", "1").param("page", "2"))
+                .andExpect(jsonPath("$.content[0].title").value("Science song"));
+        mvc.perform(get("/api/videos").param("q", "science").param("sort", "SHORTEST"))
+                .andExpect(jsonPath("$.content[0].title").value("Science short"))
+                .andExpect(jsonPath("$.content[1].title").value("Science talk"))
+                .andExpect(jsonPath("$.content[2].title").value("Science song"));
         mvc.perform(get("/api/videos").param("sort", "unsupported")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/videos").param("tag", "a".repeat(51))).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/videos").param("channelId", "0")).andExpect(status().isBadRequest());
     }
 
     @Test

@@ -38,7 +38,7 @@ describe('Catalog', () => {
     expect(screen.getByRole('heading', { name: 'Next video' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'First' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
-    expect(videos).toHaveBeenLastCalledWith(1, '', '', '', 'RELEVANCE', undefined);
+    expect(videos).toHaveBeenLastCalledWith(1, '', 'RELEVANCE', undefined);
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
     expect(screen.getByRole('heading', { name: 'First' })).toBeInTheDocument();
   });
@@ -72,23 +72,31 @@ describe('Catalog', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     expect(await screen.findByText('No videos found for "missing".')).toBeInTheDocument();
-    expect(videos).toHaveBeenLastCalledWith(0, 'missing', '', '', 'RELEVANCE', undefined);
+    expect(videos).toHaveBeenLastCalledWith(0, 'missing', 'RELEVANCE', undefined);
   });
 
-  it('resets pagination when applying filters and keeps them on later pages', async () => {
+  it('offers only the five sort options and applies them to the current search from page one', async () => {
     render(<App />);
     await screen.findByRole('link', { name: 'First' });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search videos' }), { target: { value: 'science' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     fireEvent.click(screen.getByText('Filters'));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Category' }), { target: { value: ' Education ' } });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Tag' }), { target: { value: 'Physics' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Sort by' }), { target: { value: 'MOST_VIEWED' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
-    expect(videos).toHaveBeenLastCalledWith(0, '', 'Education', 'Physics', 'MOST_VIEWED', undefined);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Relevance',
+      'Last added',
+      'Most viewed',
+      'Longest',
+      'Shortest',
+    ]);
+    const sort = screen.getByRole('combobox', { name: 'Sort by' });
+    fireEvent.change(sort, { target: { value: 'LONGEST' } });
+    expect(videos).toHaveBeenLastCalledWith(0, 'science', 'LONGEST', undefined);
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(videos).toHaveBeenLastCalledWith(1, '', 'Education', 'Physics', 'MOST_VIEWED', undefined);
-    fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
-    expect(videos).toHaveBeenLastCalledWith(0, '', '', '', 'RELEVANCE', undefined);
+    expect(videos).toHaveBeenLastCalledWith(1, 'science', 'LONGEST', undefined);
+    fireEvent.change(sort, { target: { value: 'SHORTEST' } });
+    expect(videos).toHaveBeenLastCalledWith(0, 'science', 'SHORTEST', undefined);
   });
 
   it('restores a visitor’s theme after remounting', async () => {

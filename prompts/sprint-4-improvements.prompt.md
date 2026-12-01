@@ -22,10 +22,14 @@ to main after review.
   videos without duplicates, open them in the order saved, remove them, and
   delete the playlist. Other accounts cannot read or modify it.
 - Toggle between light and dark across the app. Preserve the choice on reload.
-- Combine case-insensitive category and tag filters with full-text search.
-  Sort by relevance, latest catalog addition, or views and paginate the
-  filtered result set. Give title matches more weight in relevance ranking.
-  Clearing the search resets the page and filters.
+- The final Filters panel shows only Sort by, with Relevance, Last added,
+  Most viewed, Longest, and Shortest. Apply the order immediately, keep the
+  current search, reset to page one, and sort in PostgreSQL before pagination.
+  Give title matches more weight in relevance ranking.
+- Read the actual media duration with the existing ffprobe executable during
+  new uploads and backfill existing videos from the local media store. Persist
+  durations in milliseconds. Keep videos with unknown durations at the end in
+  both duration orders and retry missing values on the next startup.
 - Follow or unfollow a channel from its public profile and find followed
   channels through Subscriptions. Show only that channel’s catalog uploads on
   its profile. Repeated subscription requests must be safe.

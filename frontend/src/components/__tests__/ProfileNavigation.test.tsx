@@ -42,7 +42,7 @@ describe('Profile navigation', () => {
     expect(screen.queryByRole('form', { name: 'Edit profile' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Channel videos' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log in to subscribe' })).toBeInTheDocument();
-    expect(useAllVideos).toHaveBeenLastCalledWith(0, '', '', '', 'RELEVANCE', 7);
+    expect(useAllVideos).toHaveBeenLastCalledWith(0, '', 'RELEVANCE', 7);
     expect(screen.queryByRole('link', { name: 'My profile' })).not.toBeInTheDocument();
   });
 

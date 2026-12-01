@@ -3,16 +3,9 @@ import axios from 'axios';
 import { getEnv } from './utils/Env';
 import type { VideoPage } from './types/video';
 
-export type VideoSort = 'RELEVANCE' | 'NEWEST' | 'MOST_VIEWED';
+export type VideoSort = 'RELEVANCE' | 'NEWEST' | 'MOST_VIEWED' | 'LONGEST' | 'SHORTEST';
 
-export function useAllVideos(
-  page = 0,
-  query = '',
-  category = '',
-  tag = '',
-  sort: VideoSort = 'RELEVANCE',
-  channelId?: number
-) {
+export function useAllVideos(page = 0, query = '', sort: VideoSort = 'RELEVANCE', channelId?: number) {
   const [value, setValue] = useState<VideoPage | null>(null);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState<'loading' | 'success' | 'error' | 'idle'>('loading');
@@ -29,8 +22,6 @@ export function useAllVideos(
           page,
           size: 12,
           ...(query.trim() && { q: query.trim() }),
-          ...(category && { category }),
-          ...(tag && { tag }),
           ...(sort !== 'RELEVANCE' && { sort }),
           ...(channelId !== undefined && { channelId }),
         },
@@ -52,7 +43,7 @@ export function useAllVideos(
       active = false;
       controller.abort();
     };
-  }, [page, query, category, tag, sort, channelId, attempt]);
+  }, [page, query, sort, channelId, attempt]);
 
   return { value, message, loading, retry: () => setAttempt((current) => current + 1) };
 }

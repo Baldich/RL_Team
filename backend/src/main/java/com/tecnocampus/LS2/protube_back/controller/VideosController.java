@@ -33,19 +33,16 @@ public class VideosController {
     public VideoPageResponse getFilteredVideos(@RequestParam(defaultValue = "0") int page,
                                                @RequestParam(defaultValue = "12") int size,
                                                @RequestParam(defaultValue = "") String q,
-                                               @RequestParam(defaultValue = "") String category,
-                                               @RequestParam(defaultValue = "") String tag,
                                                @RequestParam(defaultValue = "RELEVANCE") VideoSort sort,
                                                @RequestParam(required = false) Long channelId) {
-        if (category.length() > 120 || tag.length() > 50 || category.indexOf(0) >= 0 || tag.indexOf(0) >= 0
-                || (channelId != null && channelId < 1)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid video filters.");
+        if (channelId != null && channelId < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid channel ID.");
         }
-        if (category.isBlank() && tag.isBlank() && sort == VideoSort.RELEVANCE && channelId == null) {
+        if (sort == VideoSort.RELEVANCE && channelId == null) {
             return getVideos(page, size, q);
         }
         validateSearch(page, size, q);
-        return videos.getFilteredVideos(q, category, tag, sort, channelId, page, size);
+        return videos.getFilteredVideos(q, sort, channelId, page, size);
     }
 
     public VideoPageResponse getVideos(int page, int size, String q) {
