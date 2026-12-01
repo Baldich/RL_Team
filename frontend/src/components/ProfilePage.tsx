@@ -4,17 +4,20 @@ import axios from 'axios';
 import type { RegisteredUser } from '../auth';
 import { getProfile, updateProfile } from '../profile';
 import type { Profile, ProfileErrors, ProfileFields } from '../profile';
+import SubscribeButton from './SubscribeButton';
+import Catalog from './Catalog';
 
 interface Props {
   profileId: number | null;
   user: RegisteredUser | null;
   onLogin: () => void;
   onBack: () => void;
+  onOpenVideo?: (id: number) => void;
 }
 
 const emptyFields: ProfileFields = { displayName: '', avatarUrl: '', description: '' };
 
-export default function ProfilePage({ profileId, user, onLogin, onBack }: Props) {
+export default function ProfilePage({ profileId, user, onLogin, onBack, onOpenVideo }: Props) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [fields, setFields] = useState<ProfileFields>(emptyFields);
   const [status, setStatus] = useState<'loading' | 'success' | 'error' | 'not-found' | 'unauthorized'>('loading');
@@ -134,6 +137,14 @@ export default function ProfilePage({ profileId, user, onLogin, onBack }: Props)
       )}
       <h2>About</h2>
       <p className="profile-description">{profile.description || 'No description yet.'}</p>
+      {!owner && (
+        <SubscribeButton
+          key={`${profile.id}:${userId ?? 'visitor'}`}
+          channelId={profile.id}
+          authenticated={user != null}
+          onLogin={onLogin}
+        />
+      )}
       <p>
         <a href={`/users/${profile.id}`}>Public profile</a>
       </p>
@@ -200,6 +211,7 @@ export default function ProfilePage({ profileId, user, onLogin, onBack }: Props)
           </fieldset>
         </form>
       )}
+      {profileId !== null && onOpenVideo && <Catalog channelId={profile.id} onOpenVideo={onOpenVideo} />}
     </article>
   );
 }

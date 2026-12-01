@@ -8,6 +8,7 @@ import com.tecnocampus.LS2.protube_back.dto.VideoDetailResponse;
 import com.tecnocampus.LS2.protube_back.dto.VideoMetadataResponse;
 import com.tecnocampus.LS2.protube_back.dto.VideoPageResponse;
 import com.tecnocampus.LS2.protube_back.dto.VideoUpdateRequest;
+import com.tecnocampus.LS2.protube_back.dto.VideoSort;
 import com.tecnocampus.LS2.protube_back.services.VideoService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -29,18 +30,38 @@ public class VideosController {
     public VideosController(VideoService videos) { this.videos = videos; }
 
     @GetMapping
-    public VideoPageResponse getVideos(@RequestParam(defaultValue = "0") int page,
-                                       @RequestParam(defaultValue = "12") int size,
-                                       @RequestParam(defaultValue = "") String q) {
-        if (page < 0 || size < 1 || size > 100) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page must be nonnegative and size between 1 and 100.");
+    public VideoPageResponse getFilteredVideos(@RequestParam(defaultValue = "0") int page,
+                                               @RequestParam(defaultValue = "12") int size,
+                                               @RequestParam(defaultValue = "") String q,
+                                               @RequestParam(defaultValue = "") String category,
+                                               @RequestParam(defaultValue = "") String tag,
+                                               @RequestParam(defaultValue = "RELEVANCE") VideoSort sort,
+                                               @RequestParam(required = false) Long channelId) {
+        if (category.length() > 120 || tag.length() > 50 || category.indexOf(0) >= 0 || tag.indexOf(0) >= 0
+                || (channelId != null && channelId < 1)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid video filters.");
         }
-        if (q != null && q.length() > 200) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search query must contain at most 200 characters.");
+        if (category.isBlank() && tag.isBlank() && sort == VideoSort.RELEVANCE && channelId == null) {
+            return getVideos(page, size, q);
         }
+        validateSearch(page, size, q);
+        return videos.getFilteredVideos(q, category, tag, sort, channelId, page, size);
+    }
+
+    public VideoPageResponse getVideos(int page, int size, String q) {
+        validateSearch(page, size, q);
         return q == null || q.isBlank()
                 ? videos.getVideos(page, size)
                 : videos.getVideos(q, page, size);
+    }
+
+    private static void validateSearch(int page, int size, String q) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Page must be nonnegative and size between 1 and 100.");
+        }
+        if (q != null && (q.length() > 200 || q.indexOf(0) >= 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search query must contain at most 200 characters.");
+        }
     }
 
     @GetMapping("/{id}")
