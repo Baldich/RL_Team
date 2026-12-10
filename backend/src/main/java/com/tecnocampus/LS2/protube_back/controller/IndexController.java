@@ -9,7 +9,7 @@ import org.springframework.web.servlet.ModelAndView;
 public class IndexController {
 
     @GetMapping({"/", "", "/upload", "/register", "/login", "/videos/{id}", "/profile", "/users/{id}",
-            "/playlists", "/subscriptions"})
+            "/analytics", "/playlists", "/subscriptions"})
     public ModelAndView home() {
         return new ModelAndView("index");
     }
