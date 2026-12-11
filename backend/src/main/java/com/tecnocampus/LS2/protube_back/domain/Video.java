@@ -17,6 +17,7 @@ public class Video {
     private String videoPath;
     @Column(nullable = false, columnDefinition = "bigint not null default 0")
     private long viewCount;
+    private Long durationMillis;
     @Column(name = "source_id")
     private Long sourceId;
     @ManyToOne(fetch = FetchType.LAZY)
@@ -37,6 +38,11 @@ public class Video {
     }
     public Video(String title, String thumbnailPath, String videoPath, Long sourceId, User owner,
                  String description, String category, List<String> tags) {
+        this(title, thumbnailPath, videoPath, sourceId, owner, description, category, tags, null);
+    }
+
+    public Video(String title, String thumbnailPath, String videoPath, Long sourceId, User owner,
+                 String description, String category, List<String> tags, Long durationMillis) {
         this.title = title;
         this.thumbnailPath = thumbnailPath;
         this.videoPath = videoPath;
@@ -45,6 +51,7 @@ public class Video {
         this.description = description;
         this.category = category;
         this.tags = new ArrayList<>(tags == null ? List.of() : tags);
+        this.durationMillis = durationMillis;
     }
     public Long getId() { return id; }
     public String getTitle() { return title; }

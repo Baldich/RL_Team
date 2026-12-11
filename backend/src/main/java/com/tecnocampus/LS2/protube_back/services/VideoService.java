@@ -9,9 +9,11 @@ import com.tecnocampus.LS2.protube_back.dto.VideoMetadataResponse;
 import com.tecnocampus.LS2.protube_back.dto.VideoPageResponse;
 import com.tecnocampus.LS2.protube_back.dto.VideoUpdateRequest;
 import com.tecnocampus.LS2.protube_back.dto.VideoSummaryResponse;
+import com.tecnocampus.LS2.protube_back.dto.VideoSort;
 import com.tecnocampus.LS2.protube_back.repository.VideoRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,10 +51,21 @@ public class VideoService {
         var result = normalizedQuery.isBlank()
                 ? videos.findAll(PageRequest.of(page, size, Sort.by("id").descending()))
                 : videos.search(normalizedQuery, PageRequest.of(page, size));
+        return toResponse(result);
+    }
+
+    @Transactional(readOnly = true)
+    public VideoPageResponse getFilteredVideos(String query, VideoSort sort, Long channelId, int page, int size) {
+        return toResponse(videos.searchFiltered(query.strip(), sort.name(),
+                channelId == null ? 0 : channelId, PageRequest.of(page, size)));
+    }
+
+    private static VideoPageResponse toResponse(Page<Video> result) {
         var content = result.getContent().stream()
-                .map(video -> new VideoSummaryResponse(video.getId(), video.getTitle(), video.getThumbnailPath()))
+                .map(VideoSummaryResponse::from)
                 .toList();
-        return new VideoPageResponse(content, page, size, result.getTotalElements(), result.getTotalPages());
+        return new VideoPageResponse(content, result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages());
     }
 
     @Transactional

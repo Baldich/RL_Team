@@ -3,7 +3,9 @@ import axios from 'axios';
 import { getEnv } from './utils/Env';
 import type { VideoPage } from './types/video';
 
-export function useAllVideos(page = 0, query = '') {
+export type VideoSort = 'RELEVANCE' | 'NEWEST' | 'MOST_VIEWED' | 'LONGEST' | 'SHORTEST';
+
+export function useAllVideos(page = 0, query = '', sort: VideoSort = 'RELEVANCE', channelId?: number) {
   const [value, setValue] = useState<VideoPage | null>(null);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState<'loading' | 'success' | 'error' | 'idle'>('loading');
@@ -16,7 +18,13 @@ export function useAllVideos(page = 0, query = '') {
     setMessage('');
     axios
       .get<VideoPage>(getEnv().API_BASE_URL + '/videos', {
-        params: query.trim() ? { page, size: 12, q: query.trim() } : { page, size: 12 },
+        params: {
+          page,
+          size: 12,
+          ...(query.trim() && { q: query.trim() }),
+          ...(sort !== 'RELEVANCE' && { sort }),
+          ...(channelId !== undefined && { channelId }),
+        },
         signal: controller.signal,
       })
       .then((response) => {
@@ -35,7 +43,7 @@ export function useAllVideos(page = 0, query = '') {
       active = false;
       controller.abort();
     };
-  }, [page, query, attempt]);
+  }, [page, query, sort, channelId, attempt]);
 
   return { value, message, loading, retry: () => setAttempt((current) => current + 1) };
 }

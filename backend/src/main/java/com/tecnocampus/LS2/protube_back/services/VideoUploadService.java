@@ -64,7 +64,7 @@ public class VideoUploadService {
                 }
                 if (total == 0) throw new UploadException(HttpStatus.BAD_REQUEST, "Select a non-empty video file.");
             }
-            processor.process(input, image);
+            Long durationMillis = processor.process(input, image);
             // Reserve without replacement so collisions cannot overwrite existing assets.
             Files.createFile(video);
             movedVideo = true;
@@ -75,7 +75,7 @@ public class VideoUploadService {
             var result = transactions.execute(status -> {
                 var owner = users.findById(ownerId).orElseThrow(() -> new UploadException(HttpStatus.UNAUTHORIZED, "Please log in again."));
                 Video saved = videos.saveAndFlush(new Video(metadata.title(), thumbnail.getFileName().toString(),
-                        video.getFileName().toString(), null, owner, metadata.description(), "", List.of()));
+                        video.getFileName().toString(), null, owner, metadata.description(), "", List.of(), durationMillis));
                 return new VideoDetailResponse(saved.getId(), saved.getTitle(), saved.getDescription(), saved.getVideoPath(),
                         saved.getThumbnailPath(), List.of(), saved.getTags(), saved.getCategory(), saved.getOwnerId());
             });

@@ -38,7 +38,7 @@ describe('Catalog', () => {
     expect(screen.getByRole('heading', { name: 'Next video' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'First' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
-    expect(videos).toHaveBeenLastCalledWith(1, '');
+    expect(videos).toHaveBeenLastCalledWith(1, '', 'RELEVANCE', undefined);
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }));
     expect(screen.getByRole('heading', { name: 'First' })).toBeInTheDocument();
   });
@@ -72,7 +72,45 @@ describe('Catalog', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Search' }));
     expect(await screen.findByText('No videos found for "missing".')).toBeInTheDocument();
-    expect(videos).toHaveBeenLastCalledWith(0, 'missing');
+    expect(videos).toHaveBeenLastCalledWith(0, 'missing', 'RELEVANCE', undefined);
+  });
+
+  it('offers only the five sort options and applies them to the current search from page one', async () => {
+    render(<App />);
+    await screen.findByRole('link', { name: 'First' });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search videos' }), { target: { value: 'science' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByText('Filters'));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Relevance',
+      'Last added',
+      'Most viewed',
+      'Longest',
+      'Shortest',
+    ]);
+    const sort = screen.getByRole('combobox', { name: 'Sort by' });
+    fireEvent.change(sort, { target: { value: 'LONGEST' } });
+    expect(videos).toHaveBeenLastCalledWith(0, 'science', 'LONGEST', undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(videos).toHaveBeenLastCalledWith(1, 'science', 'LONGEST', undefined);
+    fireEvent.change(sort, { target: { value: 'SHORTEST' } });
+    expect(videos).toHaveBeenLastCalledWith(0, 'science', 'SHORTEST', undefined);
+  });
+
+  it('restores a visitor’s theme after remounting', async () => {
+    localStorage.removeItem('protube-theme');
+    const app = render(<App />);
+    await screen.findByRole('link', { name: 'First' });
+    fireEvent.click(screen.getByRole('button', { name: 'Light theme' }));
+    expect(document.documentElement).toHaveAttribute('data-bs-theme', 'light');
+    app.unmount();
+    render(<App />);
+    await screen.findByRole('link', { name: 'First' });
+    fireEvent.click(screen.getByRole('button', { name: 'Dark theme' }));
+    expect(localStorage.getItem('protube-theme')).toBe('dark');
+    localStorage.removeItem('protube-theme');
   });
 
   it('shows an empty catalog without an error', async () => {
