@@ -79,63 +79,75 @@ function App() {
           <span>ProTube</span>
         </a>
         <nav className="user-navigation" aria-label="User navigation">
-          <button type="button" onClick={toggleTheme}>
-            {theme === 'dark' ? 'Light theme' : 'Dark theme'}
-          </button>
           {user ? (
             <>
-              <p role="status">Signed in as {user.email}</p>
-              <a
-                href="/playlists"
-                onClick={(event) => {
-                  event.preventDefault();
-                  navigate('/playlists');
-                }}
-              >
-                My playlists
-              </a>
-              <a
-                href="/subscriptions"
-                onClick={(event) => {
-                  event.preventDefault();
-                  navigate('/subscriptions');
-                }}
-              >
-                Subscriptions
-              </a>
-              <a
-                href="/upload"
-                onClick={(event) => {
-                  event.preventDefault();
-                  navigate('/upload');
-                }}
-              >
-                Upload Video
-              </a>
-              <a
-                href="/profile"
-                onClick={(event) => {
-                  event.preventDefault();
-                  navigate('/profile');
-                }}
-              >
-                My profile
-              </a>
-              <a
-                href="/analytics"
-                onClick={(event) => {
-                  event.preventDefault();
-                  navigate('/analytics');
-                }}
-              >
-                My analytics
-              </a>
-              <button type="button" onClick={() => logout().then(() => setUser(null))}>
-                Log out
-              </button>
+              <div className="header-navigation header-navigation--library" aria-label="Library navigation">
+                <a
+                  href="/playlists"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigate('/playlists');
+                  }}
+                >
+                  My playlists
+                </a>
+                <a
+                  href="/subscriptions"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigate('/subscriptions');
+                  }}
+                >
+                  Subscriptions
+                </a>
+              </div>
+              <div className="header-navigation header-navigation--account" aria-label="Account navigation">
+                <a
+                  className="header-action-primary"
+                  href="/upload"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigate('/upload');
+                  }}
+                >
+                  Upload Video
+                </a>
+                <a
+                  href="/profile"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigate('/profile');
+                  }}
+                >
+                  My profile
+                </a>
+                <a
+                  href="/analytics"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigate('/analytics');
+                  }}
+                >
+                  My analytics
+                </a>
+              </div>
+              <div className="header-account-tools">
+                <button className="header-theme-button" type="button" onClick={toggleTheme}>
+                  {theme === 'dark' ? 'Light theme' : 'Dark theme'}
+                </button>
+                <p role="status" title={user.email}>
+                  Signed in as {user.email}
+                </p>
+                <button className="header-logout" type="button" onClick={() => logout().then(() => setUser(null))}>
+                  Log out
+                </button>
+              </div>
             </>
           ) : (
             <>
+              <button className="header-theme-button" type="button" onClick={toggleTheme}>
+                {theme === 'dark' ? 'Light theme' : 'Dark theme'}
+              </button>
               <a
                 href="/login"
                 onClick={(event) => {

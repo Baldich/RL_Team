@@ -29,7 +29,7 @@ ProTube és una plataforma de vídeo sota demanda. Els visitants poden explorar 
 | Integració contínua | Fet | GitHub Actions compila el projecte, executa les proves amb cobertura, passa ESLint i inclou una feina separada per a les proves de navegador. |
 | Proves automatitzades i cobertura | Fet | La validació local va superar 114 proves de backend i 122 de frontend i els llindars de cobertura de JaCoCo i Jest. |
 | Posades en comú dels sprints | Fet | Cada membre explicava a l’equip què havia implementat i com funcionava. |
-| Proves E2E de navegador (NFR-02) | Fet | Dues proves validades localment en Chromium contra l’aplicació en mode `prod` i PostgreSQL real. Cobreixen registre, tancament i inici de sessió, pujada, cerca, reproducció, persistència de comentaris i accés a les analítiques. |
+| Proves E2E de navegador (NFR-02) | Fet | La suite Playwright valida en Chromium contra l’aplicació en mode `prod` i PostgreSQL real: autenticació i errors, rutes privades, pujades i validacions, perfils, propietat i metadades de vídeos, cerca i reproducció, comentaris i fils, m’agrades, analítiques i estats de vídeo no trobat. |
 
 ## Millores implementades
 
