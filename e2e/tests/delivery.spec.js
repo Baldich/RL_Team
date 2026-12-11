@@ -80,7 +80,7 @@ test('registration, duplicate registration and login failures are handled correc
   await form.getByLabel('Email').fill(email);
   await form.getByLabel('Password').fill(password);
   await form.getByRole('button', { name: 'Create account' }).click();
-  await expect(page.getByRole('alert')).toContainText('This email is already registered.');
+  await expect(form.locator('#email-error')).toHaveText('This email is already registered.');
 });
 
 test('private routes redirect visitors and invalid uploads do not create videos', async ({ page }) => {
@@ -131,7 +131,7 @@ test('owner can upload, edit metadata, search, play, comment, reply, like and vi
     await metadata.getByLabel('Tags').fill('e2e, playback, owner');
     await metadata.getByRole('button', { name: 'Save metadata' }).click();
     await expect(metadata.getByRole('status')).toContainText('Video metadata saved.');
-    await expect(page.getByText('Metadata updated by the owner.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('paragraph').filter({ hasText: 'Metadata updated by the owner.' })).toBeVisible();
     await expect(page.getByText('Category: Browser testing', { exact: true })).toBeVisible();
     await expect(page.getByText('Tags: e2e, playback, owner', { exact: true })).toBeVisible();
   });

@@ -22,6 +22,9 @@
 
 - Invalid registration and login inputs show errors.
 - Duplicate registration is rejected.
+- Assertions remain unambiguous when validation text is rendered both as a
+  field error and a form-level alert, or when edited text appears in both an
+  input and the read-only video details.
 - Unauthenticated private routes redirect to login.
 - Unsupported or missing upload files show a clear error.
 - An owner can upload, edit profile and video metadata.
