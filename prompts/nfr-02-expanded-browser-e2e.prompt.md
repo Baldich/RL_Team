@@ -17,6 +17,8 @@
 - Prefer role-based Playwright queries and exact accessible labels.
 - Do not call real external services; the suite uses the local app only.
 - Preserve store and database isolation by using disposable Compose volumes.
+- Use a small, checked-in H.264 MP4 fixture to exercise production media
+  processing and playback with predictable upload times.
 
 ## Expected acceptance criteria
 
@@ -31,8 +33,10 @@
 - A non-owner cannot see the metadata editor.
 - Search supports no-result states and opens a playable video.
 - Authenticated users can comment, reply, like and unlike.
-- Discussion data survives reload.
+- Wait for the UI to confirm the final like before reloading. The persisted
+  comment, reply and like are visible after reload.
 - Public profiles hide edit controls.
 - Analytics includes uploaded video metrics or an empty state.
 - Missing video IDs show a not-found state.
 - The suite is runnable with `npm --prefix e2e test` and in CI.
+- Validate repeatability with `npm --prefix e2e test -- --repeat-each=3`.

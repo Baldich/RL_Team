@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
 const password = 'ProTube-e2e-password';
-const fixture = fileURLToPath(new URL('../../store/0.mp4', import.meta.url));
+const fixture = fileURLToPath(new URL('../fixtures/upload.mp4', import.meta.url));
 
 function uniqueToken() {
   return randomUUID().replaceAll('-', '');
@@ -150,29 +150,36 @@ test('owner can upload, edit metadata, search, play, comment, reply, like and vi
     expect(await player.evaluate((video) => video.error)).toBeNull();
   });
 
+  const root = page
+    .getByRole('region', { name: 'Comments', exact: true })
+    .getByRole('article')
+    .filter({ hasText: comment });
+  const like = root.getByRole('button', { name: 'Like', exact: true });
+  const unlike = root.getByRole('button', { name: 'Unlike', exact: true });
+
   await test.step('post, reply, like and unlike', async () => {
     await page.getByRole('textbox', { name: 'Add a comment', exact: true }).fill(comment);
     await page.getByRole('button', { name: 'Post comment', exact: true }).click();
-    const root = page.getByRole('article').filter({ hasText: comment });
     await expect(root).toBeVisible();
     await root.getByRole('button', { name: 'Reply', exact: true }).click();
     const replyForm = page.getByRole('form', { name: /^Reply to / });
     await replyForm.getByRole('textbox').fill(reply);
     await replyForm.getByRole('button', { name: 'Post reply', exact: true }).click();
     await expect(page.getByText(reply, { exact: true })).toBeVisible();
-    await root.getByRole('button', { name: 'Like', exact: true }).click();
-    await expect(root.getByRole('button', { name: 'Unlike', exact: true })).toBeVisible();
+    await like.click();
+    await expect(unlike).toBeVisible();
     await expect(root.getByText('1 likes', { exact: true })).toBeVisible();
-    await root.getByRole('button', { name: 'Unlike', exact: true }).click();
-    await expect(root.getByRole('button', { name: 'Like', exact: true })).toBeVisible();
-    await root.getByRole('button', { name: 'Like', exact: true }).click();
+    await unlike.click();
+    await expect(like).toBeVisible();
+    await like.click();
+    await expect(unlike).toBeVisible();
   });
 
   await test.step('persist comment and discussion after reload', async () => {
     await page.reload();
     await expect(page.getByText(comment, { exact: true })).toBeVisible();
     await expect(page.getByText(reply, { exact: true })).toBeVisible();
-    await expect(page.getByRole('article').filter({ hasText: comment }).getByRole('button', { name: 'Unlike' })).toBeVisible();
+    await expect(unlike).toBeVisible();
   });
 
   await test.step('view analytics with uploaded video metrics', async () => {

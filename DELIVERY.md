@@ -80,7 +80,7 @@ El catàleg inicial es carrega a partir dels fitxers inclosos a `store/`. El [fi
 
 ## Com executar les proves de navegador
 
-Amb Docker Compose, Node.js 22 o posterior i FFmpeg al `PATH`, executa aquestes comandes des de l’arrel del repositori:
+Amb Docker Compose i Node.js 22 o posterior, executa aquestes comandes des de l’arrel del repositori:
 
 ```shell
 npm --prefix e2e ci
