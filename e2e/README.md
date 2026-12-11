@@ -25,6 +25,8 @@ empty states. They verify profile editing and public-profile visibility,
 owned-video metadata editing and non-owner restrictions, catalog search and
 empty searches, real playback, comments, nested replies, likes and unlikes,
 reload persistence, analytics with uploaded videos, and missing-video states.
+The upload tests use the three-second H.264 clip in `fixtures/upload.mp4`.
+The backend processes it and Chromium verifies playback.
 
 Use `npm --prefix e2e test -- --headed` to watch the browser. The runner
 prints Docker logs when a run fails. Playwright writes failure traces under
